@@ -106,7 +106,9 @@ class BodyfileParser(interface.FileObjectParser):
                 timestamp=integer_value
             )
 
+        # Bodyfile timestamps are POSIX timestamps, which are expressed in UTC.
         date_time.is_local_time = True
+        date_time.time_zone_hint = "UTC"
         return date_time
 
     def _GetLastValueAsBase10Integer(

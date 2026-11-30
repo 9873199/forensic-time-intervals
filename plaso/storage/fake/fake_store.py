@@ -3,7 +3,7 @@
 from acstore import fake_store as acstore_fake_store
 
 from plaso.containers import events
-from plaso.storage.fake import event_heap
+from plaso.lib import time_uncertainty
 
 
 class FakeStore(acstore_fake_store.FakeAttributeContainerStore):
@@ -37,21 +37,8 @@ class FakeStore(acstore_fake_store.FakeAttributeContainerStore):
         if not self._is_open:
             raise OSError("Unable to read from closed storage writer.")
 
-        generator = self.GetAttributeContainers(self._CONTAINER_TYPE_EVENT)
-        sorted_events = event_heap.EventHeap()
-
-        for event_index, event in enumerate(generator):
-            if time_range and (
-                event.timestamp < time_range.start_timestamp
-                or event.timestamp > time_range.end_timestamp
-            ):
-                continue
-
-            # The event index is used to ensure to sort events with the same date and
-            # time and description in the order they were added to the store.
-            sorted_events.PushEvent(event, event_index)
-
-        return iter(sorted_events.PopEvents())
+        events = list(self.GetAttributeContainers(self._CONTAINER_TYPE_EVENT))
+        return iter(time_uncertainty.SortEvents(events, time_range=time_range))
 
     def SetSerializersProfiler(self, serializers_profiler):
         """Sets the serializers profiler.

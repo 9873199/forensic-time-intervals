@@ -8,6 +8,8 @@ from acstore.containers import manager
 
 from dfdatetime import interface as dfdatetime_interface
 
+from plaso.lib import time_uncertainty
+
 
 def CalculateEventDataStreamHashAttributes(event_data_stream):
     """Calculates the event data stream portion of the event values hash.
@@ -363,9 +365,25 @@ class EventObject(interface.AttributeContainer):
 
     Attributes:
       date_time (dfdatetime.DateTimeValues): date and time values.
+      time_order_proven (bool): True if the time order of the event relative
+          to all other events is proven, False if it is not, None if the time
+          order has not been evaluated.
+      time_uncertainty (TimeUncertainty): time uncertainty of the event.
       timestamp (int): timestamp, which contains the number of microseconds
           since January 1, 1970, 00:00:00 UTC.
       timestamp_desc (str): description of the meaning of the timestamp.
+      timestamp_earliest (int): earliest possible timestamp in microseconds
+          since January 1, 1970, 00:00:00 UTC.
+      timestamp_is_unknown (bool): True if the UTC time is unknown.
+      timestamp_latest (int): latest possible timestamp in microseconds since
+          January 1, 1970, 00:00:00 UTC.
+      timestamp_precision (str): precision of the date and time value.
+      timestamp_source (str): name of the event data attribute the timestamp
+          was derived from.
+      timestamp_source_data_type (str): data type of the event data the
+          timestamp was derived from.
+      timestamp_time_zone (str): time zone basis of the date and time value.
+      timestamp_time_zone_source (str): source of the time zone basis.
     """
 
     CONTAINER_TYPE = "event"
@@ -373,8 +391,17 @@ class EventObject(interface.AttributeContainer):
     SCHEMA = {
         "_event_data_identifier": "AttributeContainerIdentifier",
         "date_time": "dfdatetime.DateTimeValues",
+        "time_uncertainty": "TimeUncertainty",
         "timestamp": "int",
         "timestamp_desc": "str",
+        "timestamp_earliest": "int",
+        "timestamp_is_unknown": "bool",
+        "timestamp_latest": "int",
+        "timestamp_precision": "str",
+        "timestamp_source": "str",
+        "timestamp_source_data_type": "str",
+        "timestamp_time_zone": "str",
+        "timestamp_time_zone_source": "str",
     }
 
     _SERIALIZABLE_PROTECTED_ATTRIBUTES = ["_event_data_identifier"]
@@ -384,15 +411,27 @@ class EventObject(interface.AttributeContainer):
         super().__init__()
         self._event_data_identifier = None
         self.date_time = None
+        self.time_order_proven = None
+        self.time_uncertainty = None
         self.timestamp = None
         # TODO: rename timestamp_desc to timestamp_description
         self.timestamp_desc = None
+        self.timestamp_earliest = None
+        self.timestamp_is_unknown = None
+        self.timestamp_latest = None
+        self.timestamp_precision = None
+        self.timestamp_source = None
+        self.timestamp_source_data_type = None
+        self.timestamp_time_zone = None
+        self.timestamp_time_zone_source = None
 
     # This method is necessary for heap sort.
     def __lt__(self, other):
         """Compares if the event attribute container is less than the other.
 
-        Events are compared by timestamp.
+        Events are compared by their possible UTC time intervals. Events with
+        intersecting intervals are ordered by a stable display key, which does
+        not assert that the order is proven.
 
         Args:
           other (EventObject): event attribute container to compare to.
@@ -400,10 +439,74 @@ class EventObject(interface.AttributeContainer):
         Returns:
           bool: True if the event attribute container is less than the other.
         """
-        return (
-            self.timestamp < other.timestamp
-            or self.timestamp_desc < other.timestamp_desc
+        return time_uncertainty.GetEventSortKey(self) < (
+            time_uncertainty.GetEventSortKey(other)
         )
+
+    def GetEarliestTimestamp(self):
+        """Retrieves the earliest possible UTC timestamp.
+
+        Returns:
+          int: timestamp in microseconds since the POSIX epoch or None if the
+              UTC time is unknown.
+        """
+        if self.time_uncertainty is not None:
+            return self.time_uncertainty.GetEarliestTimestamp()
+
+        return self.timestamp
+
+    def GetLatestTimestamp(self):
+        """Retrieves the latest possible UTC timestamp.
+
+        Returns:
+          int: timestamp in microseconds since the POSIX epoch or None if the
+              UTC time is unknown.
+        """
+        if self.time_uncertainty is not None:
+            return self.time_uncertainty.GetLatestTimestamp()
+
+        return self.timestamp
+
+    def GetTimestampIntervals(self):
+        """Retrieves the possible UTC time intervals.
+
+        Returns:
+          list[tuple[int, int]]: start and end timestamp, both inclusive, in
+              microseconds since the POSIX epoch.
+        """
+        return time_uncertainty.GetEventTimestampIntervals(self)
+
+    def GetTimeIntervals(self):
+        """Retrieves the possible UTC time intervals.
+
+        Returns:
+          list[tuple[int, int]]: start and end timestamp, both inclusive.
+        """
+        return self.GetTimestampIntervals()
+
+    def GetUTCIntervals(self):
+        """Retrieves the possible UTC time intervals.
+
+        Returns:
+          list[tuple[int, int]]: start and end timestamp, both inclusive.
+        """
+        return self.GetTimestampIntervals()
+
+    def GetTimeUncertainty(self):
+        """Retrieves the time uncertainty.
+
+        Returns:
+          TimeUncertainty: time uncertainty or None if not set.
+        """
+        return self.time_uncertainty
+
+    def IsTimeUnknown(self):
+        """Determines if the UTC time is unknown.
+
+        Returns:
+          bool: True if the UTC time is unknown.
+        """
+        return time_uncertainty.IsEventTimeUnknown(self)
 
     def GetEventDataIdentifier(self):
         """Retrieves the identifier of the associated event data.
@@ -427,6 +530,35 @@ class EventObject(interface.AttributeContainer):
               identifier.
         """
         self._event_data_identifier = event_data_identifier
+
+    def SetTimeUncertainty(self, time_uncertainty_value):
+        """Sets the time uncertainty.
+
+        Args:
+          time_uncertainty_value (TimeUncertainty): time uncertainty or None to
+              clear it.
+        """
+        self.time_uncertainty = time_uncertainty_value
+
+        if time_uncertainty_value is None:
+            self.timestamp_earliest = None
+            self.timestamp_is_unknown = None
+            self.timestamp_latest = None
+            self.timestamp_precision = None
+            self.timestamp_source = None
+            self.timestamp_source_data_type = None
+            self.timestamp_time_zone = None
+            self.timestamp_time_zone_source = None
+            return
+
+        self.timestamp_earliest = time_uncertainty_value.GetEarliestTimestamp()
+        self.timestamp_is_unknown = time_uncertainty_value.is_unknown
+        self.timestamp_latest = time_uncertainty_value.GetLatestTimestamp()
+        self.timestamp_precision = time_uncertainty_value.precision
+        self.timestamp_source = time_uncertainty_value.source_field
+        self.timestamp_source_data_type = time_uncertainty_value.source_data_type
+        self.timestamp_time_zone = time_uncertainty_value.time_zone
+        self.timestamp_time_zone_source = time_uncertainty_value.time_zone_source
 
 
 class EventTag(interface.AttributeContainer):

@@ -33,6 +33,9 @@ schema_helper.SchemaHelper.RegisterDataTypes(
         },
         "List[int]": {"json": serializers.JSONValueListAttributeSerializer()},
         "List[str]": {"json": serializers.JSONValueListAttributeSerializer()},
+        "TimeUncertainty": {
+            "json": serializers.JSONTimeUncertaintyAttributeSerializer()
+        },
     }
 )
 

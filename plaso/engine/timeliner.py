@@ -14,6 +14,25 @@ from plaso.containers import events
 from plaso.containers import warnings
 from plaso.engine import yaml_timeliner_file
 from plaso.lib import definitions
+from plaso.lib import time_uncertainty
+
+
+def _GetIdentifierString(identifier):
+    """Retrieves a string representation of an attribute container identifier.
+
+    Args:
+      identifier (AttributeContainerIdentifier): identifier or None.
+
+    Returns:
+      str: string representation of the identifier or None if not available.
+    """
+    if not identifier:
+        return None
+
+    try:
+        return identifier.CopyToString()
+    except AttributeError:
+        return None
 
 
 class EventDataTimeliner:
@@ -25,8 +44,6 @@ class EventDataTimeliner:
       parsers_counter (collections.Counter): number of events per parser or
           parser plugin.
     """
-
-    _DEFAULT_TIME_ZONE = pytz.UTC
 
     _INT64_MIN = -1 << 63
     _INT64_MAX = (1 << 63) - 1
@@ -123,6 +140,9 @@ class EventDataTimeliner:
         for system_configuration in system_configurations or []:
             if system_configuration.time_zone:
                 for path_spec in system_configuration.path_specs:
+                    self._time_zone_per_path_spec[path_spec] = (
+                        system_configuration.time_zone
+                    )
                     if path_spec.parent:
                         self._time_zone_per_path_spec[path_spec.parent] = (
                             system_configuration.time_zone
@@ -282,6 +302,7 @@ class EventDataTimeliner:
         event_data_stream,
         date_time,
         date_time_description,
+        source_field=None,
     ):
         """Retrieves an event.
 
@@ -292,6 +313,8 @@ class EventDataTimeliner:
           date_time (dfdatetime.DateTimeValues): date and time values.
           date_time_description (str): description of the meaning of the date and
               time values.
+          source_field (Optional[str]): name of the event data attribute the date
+              and time values were derived from.
 
         Returns:
           EventObject: event.
@@ -340,71 +363,117 @@ class EventDataTimeliner:
             date_time = dfdatetime_semantic_time.InvalidTime()
             timestamp = 0
 
-        else:
-            if date_time.is_local_time:
-                time_zone = None
-                if date_time.time_zone_hint:
-                    time_zone = self._time_zones_per_hint.get(date_time.time_zone_hint)
-                    if not time_zone:
-                        try:
-                            time_zone = pytz.timezone(date_time.time_zone_hint)
-                            self._time_zones_per_hint[date_time.time_zone_hint] = (
-                                time_zone
-                            )
-                        except pytz.UnknownTimeZoneError:
-                            message = (
-                                f"unsupported time zone hint: "
-                                f"{date_time.time_zone_hint:s}, using default time zone"
-                            )
-                            self._ProduceTimeliningWarning(
-                                storage_writer,
-                                event_data,
-                                message,
-                            )
+        time_zone = None
+        time_zone_source = None
 
-                if not time_zone and event_data_stream:
-                    try:
-                        time_zone = self._GetTimeZoneByPathSpec(
-                            event_data_stream.path_spec
-                        )
-                    except pytz.UnknownTimeZoneError:
-                        message = (
-                            f"unsupported system time zone: "
-                            f"{date_time.time_zone_hint:s}, using default time zone"
-                        )
-                        self._ProduceTimeliningWarning(
-                            storage_writer,
-                            event_data,
-                            message,
-                        )
+        if (
+            date_time.is_local_time
+            and getattr(date_time, "time_zone_offset", None) is None
+        ):
+            time_zone, time_zone_source = self._GetTimeZoneForDateTime(
+                storage_writer, event_data, event_data_stream, date_time
+            )
 
-                if not time_zone:
-                    time_zone = self._preferred_time_zone or self._DEFAULT_TIME_ZONE
+        time_uncertainty_value = time_uncertainty.TimeUncertainty.CreateFromDateTime(
+            date_time,
+            time_zone=time_zone,
+            time_zone_source=time_zone_source,
+            source_field=source_field,
+            source_data_type=getattr(event_data, "data_type", None),
+            event_data_identifier=_GetIdentifierString(event_data.GetIdentifier()),
+            event_data_stream_identifier=_GetIdentifierString(
+                event_data.GetEventDataStreamIdentifier()
+            ),
+        )
 
-                date_time = copy.copy(date_time)
-                date_time.is_local_time = False
-
-                if time_zone != pytz.UTC:
-                    datetime_object = datetime.datetime(
-                        1970, 1, 1, 0, 0, 0, 0, tzinfo=None
-                    )
-                    datetime_object += datetime.timedelta(microseconds=timestamp)
-
-                    datetime_delta = time_zone.utcoffset(datetime_object, is_dst=False)
-                    seconds_delta = int(datetime_delta.total_seconds())
-                    timestamp -= seconds_delta * definitions.MICROSECONDS_PER_SECOND
-
-                    date_time.time_zone_offset = seconds_delta // 60
+        date_time_display = date_time
+        if (
+            not time_uncertainty_value.is_unknown
+            and len(time_uncertainty_value.intervals) == 1
+            and date_time.is_local_time
+        ):
+            date_time_display = copy.copy(date_time)
+            date_time_display.is_local_time = False
+            date_time_display.time_zone_offset = (
+                int(
+                    (timestamp - time_uncertainty_value.intervals[0].start_timestamp)
+                    // definitions.MICROSECONDS_PER_SECOND
+                )
+                // 60
+            )
 
         event = events.EventObject()
-        event.date_time = date_time
-        event.timestamp = timestamp
+        event.date_time = date_time_display
+        event.timestamp = time_uncertainty_value.GetEarliestTimestamp()
+        if event.timestamp is None:
+            # Keep a display fallback for events with an unknown UTC time, but
+            # do not use it to assert a time order or to match a time range.
+            event.timestamp = timestamp
         event.timestamp_desc = date_time_description
 
         event_data_identifier = event_data.GetIdentifier()
         event.SetEventDataIdentifier(event_data_identifier)
+        event.SetTimeUncertainty(time_uncertainty_value)
 
         return event
+
+    def _GetTimeZoneForDateTime(
+        self, storage_writer, event_data, event_data_stream, date_time
+    ):
+        """Retrieves the time zone basis for local date and time values.
+
+        Args:
+          storage_writer (StorageWriter): storage writer.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+          date_time (dfdatetime.DateTimeValues): date and time values.
+
+        Returns:
+          tuple[datetime.tzinfo, str]: time zone and source of the time zone
+              basis, or (None, None) if no evidence-based time zone is available.
+        """
+        time_zone = None
+        time_zone_source = None
+
+        if date_time.time_zone_hint:
+            time_zone = self._time_zones_per_hint.get(date_time.time_zone_hint)
+            if not time_zone:
+                try:
+                    time_zone = pytz.timezone(date_time.time_zone_hint)
+                    self._time_zones_per_hint[date_time.time_zone_hint] = time_zone
+                except pytz.UnknownTimeZoneError:
+                    message = (
+                        f"unsupported time zone hint: " f"{date_time.time_zone_hint:s}"
+                    )
+                    self._ProduceTimeliningWarning(storage_writer, event_data, message)
+
+            if time_zone:
+                time_zone_source = time_uncertainty.TIME_ZONE_SOURCE_PARSER_HINT
+
+        if not time_zone and event_data_stream:
+            try:
+                time_zone = self._GetTimeZoneByPathSpec(event_data_stream.path_spec)
+                if time_zone:
+                    time_zone_source = (
+                        time_uncertainty.TIME_ZONE_SOURCE_SYSTEM_CONFIGURATION
+                    )
+
+            except pytz.UnknownTimeZoneError:
+                message = "unsupported system time zone"
+                self._ProduceTimeliningWarning(storage_writer, event_data, message)
+
+        if not time_zone and self._preferred_time_zone:
+            time_zone = self._preferred_time_zone
+            time_zone_source = time_uncertainty.TIME_ZONE_SOURCE_PREFERRED
+
+        if not time_zone:
+            message = (
+                "unable to determine time zone for local date and time, "
+                "marking time as unknown"
+            )
+            self._ProduceTimeliningWarning(storage_writer, event_data, message)
+
+        return time_zone, time_zone_source
 
     def _GetTimeZoneByPathSpec(self, path_spec):
         """Retrieves a time zone for a specific path specification.
@@ -418,19 +487,21 @@ class EventDataTimeliner:
         Raises:
           pytz.UnknownTimeZoneError: if the time zone is unknown.
         """
-        if not path_spec or not path_spec.parent:
+        if not path_spec:
             return None
 
-        time_zone = self._time_zone_per_path_spec.get(path_spec.parent)
-        if not time_zone:
-            return None
+        time_zone = self._time_zone_per_path_spec.get(path_spec)
+        if not time_zone and path_spec.parent:
+            time_zone = self._time_zone_per_path_spec.get(path_spec.parent)
+            if not time_zone:
+                return None
 
         if isinstance(time_zone, str):
             try:
                 time_zone = pytz.timezone(time_zone)
-                self._time_zone_per_path_spec[path_spec.parent] = time_zone
+                self._time_zone_per_path_spec[path_spec] = time_zone
             except pytz.UnknownTimeZoneError as exception:
-                self._time_zone_per_path_spec[path_spec.parent] = None
+                self._time_zone_per_path_spec[path_spec] = None
                 raise exception
 
         return time_zone
@@ -534,6 +605,7 @@ class EventDataTimeliner:
                     event_data_stream,
                     attribute_value,
                     time_description,
+                    source_field=attribute_name,
                 )
                 try:
                     self._AddEvent(

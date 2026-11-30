@@ -2,6 +2,8 @@
 
 import heapq
 
+from plaso.lib import time_uncertainty
+
 
 class EventHeap:
     """Event heap."""
@@ -23,7 +25,7 @@ class EventHeap:
           EventObject: event.
         """
         try:
-            _, _, _, _, event = heapq.heappop(self._heap)
+            _, _, _, event = heapq.heappop(self._heap)
             return event
 
         except IndexError:
@@ -48,9 +50,9 @@ class EventHeap:
           event_index (int): index of the event in the storage.
         """
         event_string = event.GetAttributeValuesString()
+        event_sort_key = time_uncertainty.GetEventSortKey(event, event_index)
         heap_values = (
-            event.timestamp,
-            event.timestamp_desc,
+            event_sort_key,
             event_index,
             event_string,
             event,

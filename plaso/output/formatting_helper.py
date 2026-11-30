@@ -9,7 +9,23 @@ from dfvfs.lib import definitions as dfvfs_definitions
 
 from plaso.containers import events
 from plaso.formatters import default
+from plaso.lib import time_uncertainty
 from plaso.output import logger
+
+
+def _FormatPosixTimestamp(timestamp):
+    """Formats a POSIX timestamp as an ISO 8601 UTC string.
+
+    Args:
+      timestamp (int): timestamp in microseconds since the POSIX epoch.
+
+    Returns:
+      str: date and time string with a UTC time zone offset.
+    """
+    datetime_object = datetime.datetime(
+        1970, 1, 1, tzinfo=pytz.UTC
+    ) + datetime.timedelta(microseconds=timestamp)
+    return datetime_object.isoformat()
 
 
 class EventFormattingHelper:
@@ -591,6 +607,149 @@ class FieldFormattingHelper:
             return "--:--:--"
 
         return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+
+    def _FormatTimeOrderProven(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats a time order proven field.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: "proven", "unproven" or "-" if not evaluated.
+        """
+        time_order_proven = getattr(event, "time_order_proven", None)
+        if time_order_proven is None:
+            return "-"
+
+        return "proven" if time_order_proven else "unproven"
+
+    def _FormatTimestampIntervals(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats the possible UTC time intervals of an event.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: UTC intervals formatted as "[start, end]" separated by "; " or
+              "unknown" if the UTC time cannot be determined.
+        """
+        intervals = time_uncertainty.GetEventTimestampIntervals(event)
+        if not intervals:
+            return "unknown"
+
+        interval_strings = []
+        for start_timestamp, end_timestamp in intervals:
+            start_string = _FormatPosixTimestamp(start_timestamp)
+            end_string = _FormatPosixTimestamp(end_timestamp)
+            interval_strings.append(f"[{start_string:s}, {end_string:s}]")
+
+        return "; ".join(interval_strings)
+
+    def _FormatTimestampPrecision(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats the precision of the date and time value.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: precision or "-" if not available.
+        """
+        return getattr(event, "timestamp_precision", None) or "-"
+
+    def _FormatTimestampSource(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats the source field and evidence identifier of the timestamp.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: source field, event data type and evidence identifier.
+        """
+        source_field = getattr(event, "timestamp_source", None)
+        source_data_type = getattr(event, "timestamp_source_data_type", None)
+        evidence_identifier = time_uncertainty.GetEventSourceIdentifier(event)
+        uncertainty = getattr(event, "time_uncertainty", None)
+        stream_identifier = (
+            uncertainty.event_data_stream_identifier if uncertainty else None
+        )
+        if (
+            not source_field
+            and not source_data_type
+            and not evidence_identifier
+            and not stream_identifier
+        ):
+            return "-"
+
+        source_string = source_field or "-"
+        if source_data_type:
+            source_string = f"{source_string:s} ({source_data_type:s})"
+        if evidence_identifier:
+            source_string = f"{source_string:s} evidence={evidence_identifier:s}"
+        if stream_identifier:
+            source_string = f"{source_string:s} stream={stream_identifier:s}"
+        return source_string
+
+    def _FormatTimestampTimeZone(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats the time zone basis of the date and time value.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: time zone basis and its source.
+        """
+        time_zone = getattr(event, "timestamp_time_zone", None) or "unknown"
+        time_zone_source = (
+            getattr(event, "timestamp_time_zone_source", None) or "unknown"
+        )
+        return f"{time_zone:s} ({time_zone_source:s})"
+
+    def _FormatTimestampUnknown(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats if the UTC time of an event is unknown.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: "true" if the UTC time is unknown, "false" otherwise.
+        """
+        return "true" if event.IsTimeUnknown() else "false"
 
     def _FormatTimeZone(self, output_mediator, event, event_data, event_data_stream):
         """Formats a time zone field.

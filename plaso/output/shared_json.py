@@ -21,6 +21,12 @@ class JSONFieldFormattingHelper(formatting_helper.FieldFormattingHelper):
         "filename": "_FormatFilename",
         "inode": "_FormatInode",
         "message": "_FormatMessage",
+        "time_order_proven": "_FormatTimeOrderProven",
+        "timestamp_intervals": "_FormatTimestampIntervals",
+        "timestamp_precision": "_FormatTimestampPrecision",
+        "timestamp_source": "_FormatTimestampSource",
+        "timestamp_time_zone": "_FormatTimestampTimeZone",
+        "timestamp_unknown": "_FormatTimestampUnknown",
         "values": "_FormatValues",
     }
 
@@ -189,6 +195,8 @@ class SharedJSONOutputModule(text_file.TextFileOutputModule):
                 field_values[attribute_name] = attribute_value
 
         if event:
+            has_time_uncertainty = getattr(event, "time_uncertainty", None) is not None
+
             for attribute_name, attribute_value in event.GetAttributes():
                 # Ignore attribute container identifier values.
                 if isinstance(
@@ -201,7 +209,30 @@ class SharedJSONOutputModule(text_file.TextFileOutputModule):
                         attribute_value
                     )
 
+                elif attribute_name == "time_uncertainty":
+                    attribute_value = attribute_value.CopyToDict()
+
                 field_values[attribute_name] = attribute_value
+
+            if has_time_uncertainty:
+                for field_name in (
+                    "time_order_proven",
+                    "timestamp_intervals",
+                    "timestamp_precision",
+                    "timestamp_source",
+                    "timestamp_time_zone",
+                    "timestamp_unknown",
+                ):
+                    field_values[field_name] = (
+                        self._field_formatting_helper.GetFormattedField(
+                            output_mediator,
+                            field_name,
+                            event,
+                            event_data,
+                            event_data_stream,
+                            event_tag,
+                        )
+                    )
 
         for field_name in self._generated_field_values:
             if field_name not in field_values:

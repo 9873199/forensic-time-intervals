@@ -140,8 +140,18 @@ class EventObjectTest(shared_test_lib.BaseTestCase):
         expected_attribute_names = [
             "_event_data_identifier",
             "date_time",
+            "time_order_proven",
+            "time_uncertainty",
             "timestamp",
             "timestamp_desc",
+            "timestamp_earliest",
+            "timestamp_is_unknown",
+            "timestamp_latest",
+            "timestamp_precision",
+            "timestamp_source",
+            "timestamp_source_data_type",
+            "timestamp_time_zone",
+            "timestamp_time_zone_source",
         ]
 
         attribute_names = sorted(attribute_container.GetAttributeNames())

@@ -7,6 +7,8 @@ from dfdatetime import serializer as dfdatetime_serializer
 from dfvfs.lib import definitions as dfvfs_definitions
 from dfvfs.path import factory as dfvfs_path_spec_factory
 
+from plaso.lib import time_uncertainty
+
 
 class JSONDateTimeAttributeSerializer(acstore_interface.AttributeSerializer):
     """JSON date time values attribute serializer."""
@@ -151,3 +153,29 @@ class JSONValueListAttributeSerializer(acstore_interface.AttributeSerializer):
           list[int|str]: serialized value.
         """
         return value
+
+
+class JSONTimeUncertaintyAttributeSerializer(acstore_interface.AttributeSerializer):
+    """JSON time uncertainty attribute serializer."""
+
+    def DeserializeValue(self, value):
+        """Deserializes a value.
+
+        Args:
+          value (dict[str, object]): serialized value.
+
+        Returns:
+          TimeUncertainty: runtime value.
+        """
+        return time_uncertainty.TimeUncertainty.CopyFromDict(value)
+
+    def SerializeValue(self, value):
+        """Serializes a value.
+
+        Args:
+          value (TimeUncertainty): runtime value.
+
+        Returns:
+          dict[str, object]: serialized value.
+        """
+        return value.CopyToDict()

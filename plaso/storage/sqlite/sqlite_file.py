@@ -10,6 +10,7 @@ from acstore.containers import interface as containers_interface
 
 from plaso.containers import events
 from plaso.lib import definitions
+from plaso.lib import time_uncertainty
 from plaso.serializer import json_serializer
 
 
@@ -20,15 +21,15 @@ class SQLiteStorageFile(sqlite_store.SQLiteAttributeContainerStore):
       compression_format (str): compression format.
     """
 
-    _FORMAT_VERSION = 20260516
+    _FORMAT_VERSION = 20261201
 
     # The earliest format version, stored in-file, that this class
     # is able to append (write).
-    _APPEND_COMPATIBLE_FORMAT_VERSION = 20260516
+    _APPEND_COMPATIBLE_FORMAT_VERSION = 20261201
 
     # The earliest format version, stored in-file, that this class
     # is able to upgrade (write new format features).
-    _UPGRADE_COMPATIBLE_FORMAT_VERSION = 20260516
+    _UPGRADE_COMPATIBLE_FORMAT_VERSION = 20261201
 
     # The earliest format version, stored in-file, that this class
     # is able to read.
@@ -41,10 +42,64 @@ class SQLiteStorageFile(sqlite_store.SQLiteAttributeContainerStore):
     def __init__(self):
         """Initializes a SQLite-based storage file."""
         super().__init__()
+        self._attribute_container_schemas = {}
         self._serializer = json_serializer.JSONAttributeContainerSerializer
         self._serializers_profiler = None
 
         self.compression_format = definitions.COMPRESSION_FORMAT_ZLIB
+
+    def _GetAttributeContainerSchema(self, container_type):
+        """Retrieves the schema of an attribute container.
+
+        For event containers the schema is limited to the columns that are
+        actually present in the storage file. This allows storage files created
+        before the time uncertainty representation to be read: the missing
+        attributes are simply not set and the event is treated as a legacy
+        precise event.
+
+        Args:
+          container_type (str): attribute container type.
+
+        Returns:
+          dict[str, str]: attribute container schema.
+        """
+        schema = super()._GetAttributeContainerSchema(container_type)
+
+        if schema and container_type == self._CONTAINER_TYPE_EVENT and self._connection:
+            cached_schema = self._attribute_container_schemas.get(container_type)
+            if cached_schema is None:
+                if not self._HasTable(container_type):
+                    return schema
+
+                query = f"PRAGMA table_info({container_type:s})"
+                try:
+                    self._cursor.execute(query)
+                    column_names = {row[1] for row in self._cursor.fetchall()}
+                except (sqlite3.InterfaceError, sqlite3.OperationalError):
+                    return schema
+
+                cached_schema = {
+                    name: data_type
+                    for name, data_type in schema.items()
+                    if name in column_names
+                }
+                self._attribute_container_schemas[container_type] = cached_schema
+
+            schema = cached_schema
+
+        return schema
+
+    def Open(self, path=None, read_only=True, **unused_kwargs):
+        """Opens the storage file.
+
+        Args:
+          path (Optional[str]): path of the storage file.
+          read_only (Optional[bool]): True if the file should be opened in
+              read-only mode.
+          **unused_kwargs: keyword arguments that are not used.
+        """
+        self._attribute_container_schemas = {}
+        super().Open(path=path, read_only=read_only, **unused_kwargs)
 
     def _CheckStorageMetadata(self, metadata_values, check_readable_only=False):
         """Checks the storage metadata.
@@ -434,22 +489,42 @@ class SQLiteStorageFile(sqlite_store.SQLiteAttributeContainerStore):
 
         filter_expression = None
         if time_range:
-            filter_expression = []
+            start_timestamp = time_range.start_timestamp
+            end_timestamp = time_range.end_timestamp
 
-            if time_range.start_timestamp:
-                filter_expression.append(f"timestamp >= {time_range.start_timestamp:d}")
+            known_time_expression = (
+                f"(timestamp_earliest <= {end_timestamp:d} AND "
+                f"timestamp_latest >= {start_timestamp:d})"
+            )
 
-            if time_range.end_timestamp:
-                filter_expression.append(f"timestamp <= {time_range.end_timestamp:d}")
+            if (
+                "timestamp_earliest" in schema
+                and "timestamp_latest" in schema
+                and "timestamp_is_unknown" in schema
+            ):
+                filter_expression = (
+                    f"(timestamp_is_unknown IS NULL OR "
+                    f"timestamp_is_unknown = 0) AND ("
+                    f"{known_time_expression:s} OR "
+                    f"(timestamp_earliest IS NULL AND timestamp >= "
+                    f"{start_timestamp:d} AND timestamp <= {end_timestamp:d}))"
+                )
 
-            filter_expression = " AND ".join(filter_expression)
+            else:
+                filter_expression = (
+                    f"timestamp >= {start_timestamp:d} AND "
+                    f"timestamp <= {end_timestamp:d}"
+                )
 
-        return self._GetAttributeContainersWithFilter(
-            self._CONTAINER_TYPE_EVENT,
-            column_names=column_names,
-            filter_expression=filter_expression,
-            order_by="timestamp",
+        events = list(
+            self._GetAttributeContainersWithFilter(
+                self._CONTAINER_TYPE_EVENT,
+                column_names=column_names,
+                filter_expression=filter_expression,
+            )
         )
+
+        return iter(time_uncertainty.SortEvents(events, time_range=time_range))
 
     def PrefetchAttributeContainers(self, container_type, indexes):
         """Reads specific attribute containers into the read cache.

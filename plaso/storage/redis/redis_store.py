@@ -15,6 +15,7 @@ from acstore.helpers import json_serializer as containers_json_serializer
 
 from plaso.containers import events
 from plaso.lib import definitions
+from plaso.lib import time_uncertainty
 from plaso.serializer import json_serializer
 from plaso.storage import logger
 
@@ -576,27 +577,26 @@ class RedisAttributeContainerStore(BaseRedisAttributeContainerStore):
         """Retrieves the events in increasing chronological order.
 
         Args:
-          time_range (Optional[TimeRange]): This argument is not supported by the
-              Redis store.
+          time_range (Optional[TimeRange]): time range used to filter events.
 
-        Yields:
-          EventObject: event.
-
-        Raises:
-          RuntimeError: if a time_range argument is specified.
+        Returns:
+          generator(EventObject): event generator.
         """
         event_index_name = self._GetRedisHashName(self._EVENT_INDEX_NAME)
-        if time_range:
-            raise RuntimeError("Not supported")
 
+        events = []
         for redis_key, _ in self._redis_client.zscan_iter(event_index_name):
             redis_key = redis_key.decode("utf-8")
             identifier = containers_interface.AttributeContainerIdentifier()
             identifier.CopyFromString(redis_key)
 
-            yield self.GetAttributeContainerByIdentifier(
-                self._CONTAINER_TYPE_EVENT, identifier
+            events.append(
+                self.GetAttributeContainerByIdentifier(
+                    self._CONTAINER_TYPE_EVENT, identifier
+                )
             )
+
+        return iter(time_uncertainty.SortEvents(events, time_range=time_range))
 
     def SetSerializersProfiler(self, serializers_profiler):
         """Sets the serializers profiler.

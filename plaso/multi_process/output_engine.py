@@ -8,6 +8,7 @@ from plaso.engine import processing_status
 from plaso.lib import bufferlib
 from plaso.lib import definitions
 from plaso.lib import errors
+from plaso.lib import time_uncertainty
 from plaso.multi_process import engine
 from plaso.multi_process import logger
 from plaso.output import mediator as output_mediator
@@ -20,6 +21,7 @@ class PsortEventHeap:
     def __init__(self):
         """Initializes a psort events heap."""
         super().__init__()
+        self._event_index = 0
         self._heap = []
 
     @property
@@ -44,6 +46,8 @@ class PsortEventHeap:
         try:
             (
                 event_values_hash,
+                _,
+                _,
                 _,
                 event,
                 event_data,
@@ -96,11 +100,17 @@ class PsortEventHeap:
         # Note that only events with the same timestamp are stored in the event
         # heap. The event values hash is stored first to cluster events with
         # similar event values.
+        event_sort_key = time_uncertainty.GetEventSortKey(event)
+        event_index = self._event_index
+        self._event_index += 1
+
         heapq.heappush(
             self._heap,
             (
                 event_values_hash,
                 timestamp_desc,
+                event_sort_key,
+                event_index,
                 event,
                 event_data,
                 event_data_stream,
@@ -450,9 +460,8 @@ class OutputAndFormattingMultiProcessEngine(engine.MultiProcessEngine):
               resolved, which is the case if it was not resolved before the
               event filter was applied.
         """
-        last_event_values_hash = None
+        last_deduplication_key = None
         last_macb_group_identifier = None
-        last_timestamp_desc = None
         macb_group = []
 
         for (
@@ -463,12 +472,11 @@ class OutputAndFormattingMultiProcessEngine(engine.MultiProcessEngine):
             event_tag,
         ) in self._export_event_heap.PopEvents():
             timestamp_desc = event.timestamp_desc
+            deduplication_key = time_uncertainty.GetEventDeduplicationKey(
+                event, event_data
+            )
 
-            if (
-                deduplicate_events
-                and timestamp_desc == last_timestamp_desc
-                and event_values_hash == last_event_values_hash
-            ):
+            if deduplicate_events and deduplication_key == last_deduplication_key:
                 self._events_status.number_of_duplicate_events += 1
                 continue
 
@@ -516,9 +524,8 @@ class OutputAndFormattingMultiProcessEngine(engine.MultiProcessEngine):
 
                 self._events_status.number_of_macb_grouped_events += 1
 
-            last_event_values_hash = event_values_hash
+            last_deduplication_key = deduplication_key
             last_macb_group_identifier = macb_group_identifier
-            last_timestamp_desc = timestamp_desc
 
         if macb_group:
             output_module.WriteFieldValuesOfMACBGroup(self._output_mediator, macb_group)

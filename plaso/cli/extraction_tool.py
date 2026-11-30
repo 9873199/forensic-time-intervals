@@ -735,8 +735,11 @@ class ExtractionTool(
             help=(
                 "preferred time zone of extracted date and time values that are "
                 "stored without a time zone indicator. The time zone is determined "
-                "based on the source data where possible otherwise it will default "
-                'to UTC. Use "list" to see a list of available time zones.'
+                "based on the source data where possible. If no evidence-based "
+                "time zone is available the preferred time zone is used. If no "
+                "preferred time zone is set the UTC time is marked as unknown "
+                'instead of being silently filled in. Use "list" to see a list '
+                "of available time zones."
             ),
         )
 
