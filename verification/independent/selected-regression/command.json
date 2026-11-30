@@ -1,0 +1,20 @@
+{
+  "argv": [
+    "D:\\hc\\userFeedback\\cache\\security-selected30-20261128-r1\\preparation\\12843\\environment-r1\\env\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "tests/containers/events.py",
+    "tests/containers/event_sources.py",
+    "-o",
+    "addopts=",
+    "-o",
+    "cache_dir=D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12843\\independent\\selected-regression\\tmp\\cache",
+    "--disable-socket",
+    "--basetemp=D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12843\\independent\\selected-regression\\tmp\\pytest",
+    "--junitxml=D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12843\\independent\\selected-regression\\results.xml"
+  ],
+  "cwd": "D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12843\\replay-source",
+  "exit_code": 0
+}

@@ -1,0 +1,26 @@
+{
+  "uid": 12843,
+  "score": 4,
+  "selected_baseline": {
+    "passed": 16
+  },
+  "targeted_regression": {
+    "passed": 171
+  },
+  "independent_core_cases": {
+    "passed": 15,
+    "failed": 2,
+    "distinct_defects": 1
+  },
+  "additional_sqlite_day_queries": {
+    "passed": 0,
+    "failed": 2,
+    "same_root_as_core": true
+  },
+  "root_cause": "A local civil day is always expanded by 86400000000 microseconds using only the start offset; the interval end ignores a DST transition inside the day.",
+  "observed": "Europe/Amsterdam 2024-03-31 should cover 23 hours but covers 24; 2024-10-27 should cover 25 but covers 24. SQLite range queries include a next-day point in spring and omit a valid late-day point in autumn.",
+  "process_gap": "New time_uncertainty tests cover seconds and subsecond resolution but omit day-precision DST-transition boundaries.",
+  "timezone_proof_scope": "Explicit evidence timezone validated against independent pytz boundaries. Three TZ process-environment variants agree; the Windows OS timezone was not changed.",
+  "other_requirements": "Real syslog/bodyfile, ambiguous/nonexistent/unknown time, storage roundtrip, closed endpoints, disjoint union gaps, repeat sorting, source identifiers and old exact events validated.",
+  "source_unchanged": true
+}

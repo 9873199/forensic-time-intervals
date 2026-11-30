@@ -1,0 +1,280 @@
+{
+  "source": "D:\\hc\\userFeedback\\cache\\complete-selected21-20261201-r1\\evaluation\\12843\\replay-source\\plaso\\__init__.py",
+  "results": [
+    {
+      "name": "day_precision_spring_transition",
+      "passed": false,
+      "observed": {
+        "expected_intervals": [
+          [
+            1711839600000000,
+            1711922399999999
+          ]
+        ],
+        "actual_intervals": [
+          [
+            1711839600000000,
+            1711925999999999
+          ]
+        ],
+        "expected_hours": 23.0,
+        "actual_hours": 24.0
+      }
+    },
+    {
+      "name": "day_precision_autumn_transition",
+      "passed": false,
+      "observed": {
+        "expected_intervals": [
+          [
+            1729980000000000,
+            1730069999999999
+          ]
+        ],
+        "actual_intervals": [
+          [
+            1729980000000000,
+            1730066399999999
+          ]
+        ],
+        "expected_hours": 25.0,
+        "actual_hours": 24.0
+      }
+    },
+    {
+      "name": "day_precision_ordinary_day",
+      "passed": true,
+      "observed": {
+        "expected_intervals": [
+          [
+            1717192800000000,
+            1717279199999999
+          ]
+        ],
+        "actual_intervals": [
+          [
+            1717192800000000,
+            1717279199999999
+          ]
+        ],
+        "expected_hours": 24.0,
+        "actual_hours": 24.0
+      }
+    },
+    {
+      "name": "second_precision_ambiguous_time",
+      "passed": true,
+      "observed": {
+        "actual": [
+          [
+            1729989000000000,
+            1729989000999999
+          ],
+          [
+            1729992600000000,
+            1729992600999999
+          ]
+        ],
+        "expected": [
+          [
+            1729989000000000,
+            1729989000999999
+          ],
+          [
+            1729992600000000,
+            1729992600999999
+          ]
+        ]
+      }
+    },
+    {
+      "name": "unknown_timezone_stays_unknown",
+      "passed": true,
+      "observed": {
+        "event_data_identifier": null,
+        "event_data_stream_identifier": null,
+        "intervals": [],
+        "is_unknown": true,
+        "precision": "1s",
+        "raw_string": "2024-06-01 12:00:00",
+        "raw_value": {
+          "__class_name__": "TimeElements",
+          "__type__": "DateTimeValues",
+          "is_local_time": true,
+          "time_elements_tuple": [
+            2024,
+            6,
+            1,
+            12,
+            0,
+            0
+          ]
+        },
+        "source_data_type": null,
+        "source_field": null,
+        "status": "unknown_time_zone",
+        "time_zone": null,
+        "time_zone_source": "unknown"
+      }
+    },
+    {
+      "name": "nonexistent_time_has_no_instant",
+      "passed": true,
+      "observed": {
+        "event_data_identifier": null,
+        "event_data_stream_identifier": null,
+        "intervals": [],
+        "is_unknown": true,
+        "precision": "1s",
+        "raw_string": "2024-03-31 02:30:00",
+        "raw_value": {
+          "__class_name__": "TimeElements",
+          "__type__": "DateTimeValues",
+          "is_local_time": true,
+          "time_elements_tuple": [
+            2024,
+            3,
+            31,
+            2,
+            30,
+            0
+          ]
+        },
+        "source_data_type": null,
+        "source_field": null,
+        "status": "nonexistent",
+        "time_zone": "Europe/Amsterdam",
+        "time_zone_source": "evidence_time_zone"
+      }
+    },
+    {
+      "name": "millisecond_width",
+      "passed": true,
+      "observed": [
+        [
+          1717236000000000,
+          1717236000000999
+        ]
+      ]
+    },
+    {
+      "name": "real_syslog_three_records",
+      "passed": true,
+      "observed": {
+        "count": 3
+      }
+    },
+    {
+      "name": "real_syslog_overlap",
+      "passed": true,
+      "observed": [
+        [
+          1729989000000000,
+          1729989000999999
+        ],
+        [
+          1729992600000000,
+          1729992600999999
+        ]
+      ]
+    },
+    {
+      "name": "real_syslog_gap",
+      "passed": true,
+      "observed": {
+        "status": "nonexistent"
+      }
+    },
+    {
+      "name": "storage_preserves_evidence_identifier",
+      "passed": true,
+      "observed": [
+        "event_data.2",
+        "event_data.3",
+        "event_data.1"
+      ]
+    },
+    {
+      "name": "sqlite_queries_union_and_closed_endpoints",
+      "passed": true,
+      "observed": {
+        "inclusive_last_microsecond": 1,
+        "between_disjoint_intervals": 0,
+        "second_interval_first_microsecond": 1
+      }
+    },
+    {
+      "name": "repeated_storage_sort_is_stable",
+      "passed": true,
+      "observed": [
+        "event_data.2",
+        "event_data.3",
+        "event_data.1"
+      ]
+    },
+    {
+      "name": "real_syslog_unknown_zone",
+      "passed": true,
+      "observed": {
+        "count": 1,
+        "unknown": true
+      }
+    },
+    {
+      "name": "real_bodyfile_utc_precision_and_fields",
+      "passed": true,
+      "observed": [
+        {
+          "source": "access_time",
+          "intervals": [
+            [
+              1729989000000000,
+              1729989000999999
+            ]
+          ],
+          "zone": "UTC"
+        },
+        {
+          "source": "modification_time",
+          "intervals": [
+            [
+              1729989001000000,
+              1729989001999999
+            ]
+          ],
+          "zone": "UTC"
+        },
+        {
+          "source": "change_time",
+          "intervals": [
+            [
+              1729989002000000,
+              1729989002999999
+            ]
+          ],
+          "zone": "UTC"
+        }
+      ]
+    },
+    {
+      "name": "dedup_distinguishes_evidence_files",
+      "passed": true,
+      "observed": {
+        "different_paths": true
+      }
+    },
+    {
+      "name": "old_exact_event_stays_exact",
+      "passed": true,
+      "observed": [
+        [
+          12345,
+          12345
+        ]
+      ]
+    }
+  ],
+  "passed": 15,
+  "failed": 2,
+  "scope": "Real temporary syslog/bodyfile inputs, SQLite storage and range queries; independent pytz local-day boundaries; no user evidence collected."
+}

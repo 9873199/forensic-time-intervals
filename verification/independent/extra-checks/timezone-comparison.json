@@ -1,0 +1,63 @@
+{
+  "all_equal": true,
+  "cases": [
+    {
+      "TZ": "UTC",
+      "value": [
+        {
+          "intervals": [
+            [
+              1729989000000000,
+              1729989000999999
+            ],
+            [
+              1729992600000000,
+              1729992600999999
+            ]
+          ],
+          "status": "ambiguous",
+          "zone": "Europe/Amsterdam"
+        }
+      ]
+    },
+    {
+      "TZ": "America/New_York",
+      "value": [
+        {
+          "intervals": [
+            [
+              1729989000000000,
+              1729989000999999
+            ],
+            [
+              1729992600000000,
+              1729992600999999
+            ]
+          ],
+          "status": "ambiguous",
+          "zone": "Europe/Amsterdam"
+        }
+      ]
+    },
+    {
+      "TZ": "Asia/Shanghai",
+      "value": [
+        {
+          "intervals": [
+            [
+              1729989000000000,
+              1729989000999999
+            ],
+            [
+              1729992600000000,
+              1729992600999999
+            ]
+          ],
+          "status": "ambiguous",
+          "zone": "Europe/Amsterdam"
+        }
+      ]
+    }
+  ],
+  "scope": "TZ process environment varied; Windows OS timezone was not changed. Conversion uses explicit evidence timezone."
+}

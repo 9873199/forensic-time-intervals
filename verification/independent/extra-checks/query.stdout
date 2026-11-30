@@ -1,0 +1,1 @@
+[{"name": "spring", "query_utc": "2024-03-31T22:30:00+00:00", "expected_matches": 0, "actual_matches": 1, "passed": false, "stored_intervals": [[1711839600000000, 1711925999999999]]}, {"name": "autumn", "query_utc": "2024-10-27T22:30:00+00:00", "expected_matches": 1, "actual_matches": 0, "passed": false, "stored_intervals": [[1729980000000000, 1730066399999999]]}]
