@@ -1,0 +1,7 @@
+Autumn local 02:30:00 has two possible UTC intervals:
+2024-10-27T00:30:00+00:00 duration 1000000 us
+2024-10-27T01:30:00+00:00 duration 1000000 us
+Spring local 02:30:00: unknown nonexistent_local_time
+Local day on spring transition: expected 23.0 hours
+Returned day interval: 24.0 hours
+Calendar-day precision defect reproduced.

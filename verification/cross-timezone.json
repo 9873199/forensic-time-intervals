@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "label": "utc",
+      "exit_code": 0,
+      "passed": true,
+      "checks_passed": 64,
+      "checks": 64,
+      "host_timezone": {
+        "local_utc_offset_seconds": 0,
+        "platform": "win32",
+        "python": "3.14.3",
+        "time_tzname": [
+          "\u4e2d\u56fd\u6807\u51c6\u65f6\u95f4",
+          "\u4e2d\u56fd\u590f\u4ee4\u65f6"
+        ],
+        "tz_env": "UTC0"
+      }
+    },
+    {
+      "label": "pacific",
+      "exit_code": 0,
+      "passed": true,
+      "checks_passed": 64,
+      "checks": 64,
+      "host_timezone": {
+        "local_utc_offset_seconds": -28800,
+        "platform": "win32",
+        "python": "3.14.3",
+        "time_tzname": [
+          "\u4e2d\u56fd\u6807\u51c6\u65f6\u95f4",
+          "\u4e2d\u56fd\u590f\u4ee4\u65f6"
+        ],
+        "tz_env": "PST8PDT,M3.2.0/2,M11.1.0/2"
+      }
+    }
+  ],
+  "semantic_equal": true,
+  "real_model_provided_e2e_fixture_rerun": true
+}

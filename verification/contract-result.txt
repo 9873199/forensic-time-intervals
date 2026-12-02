@@ -1,0 +1,32 @@
+....FF.....                                                              [100%]
+================================== FAILURES ===================================
+___________ test_day_precision_follows_local_calendar_day[3-31-23] ____________
+
+month = 3, day = 31, hours = 23
+
+    @pytest.mark.parametrize('month,day,hours',[(3,31,23),(10,27,25),(6,1,24)])
+    def test_day_precision_follows_local_calendar_day(month,day,hours):
+>    u=build((2024,month,day,0,0,0),'1d');assert u.GetIntervals()[0].GetDurationMicroseconds()==hours*3600*1000000
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    assert 86400000000 == ((23 * 3600) * 1000000)
+E     +  where 86400000000 = GetDurationMicroseconds()
+E     +    where GetDurationMicroseconds = TimeInterval([1711839600000000, 1711926000000000)).GetDurationMicroseconds
+
+..\..\contract-r1\test_contract.py:23: AssertionError
+___________ test_day_precision_follows_local_calendar_day[10-27-25] ___________
+
+month = 10, day = 27, hours = 25
+
+    @pytest.mark.parametrize('month,day,hours',[(3,31,23),(10,27,25),(6,1,24)])
+    def test_day_precision_follows_local_calendar_day(month,day,hours):
+>    u=build((2024,month,day,0,0,0),'1d');assert u.GetIntervals()[0].GetDurationMicroseconds()==hours*3600*1000000
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    assert 86400000000 == ((25 * 3600) * 1000000)
+E     +  where 86400000000 = GetDurationMicroseconds()
+E     +    where GetDurationMicroseconds = TimeInterval([1729980000000000, 1730066400000000)).GetDurationMicroseconds
+
+..\..\contract-r1\test_contract.py:23: AssertionError
+=========================== short test summary info ===========================
+FAILED ..\..\contract-r1\test_contract.py::test_day_precision_follows_local_calendar_day[3-31-23]
+FAILED ..\..\contract-r1\test_contract.py::test_day_precision_follows_local_calendar_day[10-27-25]
+2 failed, 9 passed in 0.43s

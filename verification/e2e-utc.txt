@@ -1,0 +1,73 @@
+Work directory: D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence
+Running: log2timeline.py --unattended --single_process --storage-file D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_fixed.plaso --parsers text/syslog_traditional --preferred_year 2024 -z America/New_York D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_fixed_zone
+PASS: log2timeline fixed-zone syslog extraction
+PASS: fixed syslog produced six events
+PASS: fixed zone representation for 'Mar 10 01:59:58'
+PASS: 'Mar 10 01:59:58'#0 status=resolved
+PASS: 'Mar 10 01:59:58'#0 intervals
+PASS: 'Mar 10 01:59:58'#0 basis is run configuration
+PASS: 'Mar 10 01:59:58'#0 precision is one second
+PASS: 'Mar 10 01:59:58'#0 provenance coordinates present
+PASS: fixed zone representation for 'Mar 10 02:30:00'
+PASS: 'Mar 10 02:30:00'#0 status=unknown
+PASS: 'Mar 10 02:30:00'#0 intervals
+PASS: 'Mar 10 02:30:00'#0 basis is run configuration
+PASS: 'Mar 10 02:30:00'#0 precision is one second
+PASS: 'Mar 10 02:30:00'#0 provenance coordinates present
+PASS: fixed zone representation for 'Mar 10 03:00:01'
+PASS: 'Mar 10 03:00:01'#0 status=resolved
+PASS: 'Mar 10 03:00:01'#0 intervals
+PASS: 'Mar 10 03:00:01'#0 basis is run configuration
+PASS: 'Mar 10 03:00:01'#0 precision is one second
+PASS: 'Mar 10 03:00:01'#0 provenance coordinates present
+PASS: fixed zone representation for 'Nov  3 01:30:00'
+PASS: 'Nov  3 01:30:00'#0 status=ambiguous
+PASS: 'Nov  3 01:30:00'#0 intervals
+PASS: 'Nov  3 01:30:00'#0 basis is run configuration
+PASS: 'Nov  3 01:30:00'#0 precision is one second
+PASS: 'Nov  3 01:30:00'#0 provenance coordinates present
+PASS: 'Nov  3 01:30:00'#1 status=ambiguous
+PASS: 'Nov  3 01:30:00'#1 intervals
+PASS: 'Nov  3 01:30:00'#1 basis is run configuration
+PASS: 'Nov  3 01:30:00'#1 precision is one second
+PASS: 'Nov  3 01:30:00'#1 provenance coordinates present
+PASS: fixed zone representation for 'Jul  4 12:00:00'
+PASS: 'Jul  4 12:00:00'#0 status=resolved
+PASS: 'Jul  4 12:00:00'#0 intervals
+PASS: 'Jul  4 12:00:00'#0 basis is run configuration
+PASS: 'Jul  4 12:00:00'#0 precision is one second
+PASS: 'Jul  4 12:00:00'#0 provenance coordinates present
+PASS: two distinct overlap records retained
+PASS: resolved gap neighbors are provably ordered
+PASS: repeated sorting is stable (20 iterations)
+PASS: storage readback reproduces uncertainty records
+Running: log2timeline.py --unattended --single_process --storage-file D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_unknown.plaso --parsers text/syslog_traditional --preferred_year 2024 D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_unknown_zone
+PASS: log2timeline timezone-unknown syslog extraction
+PASS: unknown-zone run produced six events
+PASS: missing timezone basis is explicitly unknown (no host TZ guess)
+Running: log2timeline.py --unattended --single_process --storage-file D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\file_times.plaso --parsers filestat D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\file_times
+PASS: log2timeline filestat extraction
+PASS: filestat produced four modification-time events
+PASS: directory entry stat event also carries uncertainty
+PASS: file times preserve absolute UTC instants
+PASS: precise file events remain resolved single intervals
+PASS: range intersection: overlap first hour 05:00-06:00Z
+PASS: range intersection: overlap second hour 06:00-07:00Z
+PASS: range intersection: single microsecond-ish second at 05:30:00 inclusive
+PASS: explicit exclusive start endpoint excludes boundary point
+PASS: unknown gap event excluded from strict intersection query
+PASS: every event traces source field to evidence identifier
+PASS: same displayed time/text-source-time records stay distinct
+PASS: syslog and file evidence have distinct source locations
+PASS: identity dedup retains all distinct source facts
+PASS: dedup collapses exact duplicate but keeps other source
+Running: psort.py -o json_line -w D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_output.jsonl D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_fixed.plaso
+PASS: psort json_line output
+PASS: json_line output includes time_uncertainty for all syslog events
+PASS: json output preserves overlap intervals and provenance
+Running: psort.py -o dynamic --fields datetime,time_uncertainty,message -w D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_dynamic.csv D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\same-evidence\syslog_fixed.plaso
+PASS: psort dynamic output with time_uncertainty field
+PASS: dynamic output renders uncertainty summary
+
+Report written to: D:\hc\userFeedback\cache\midnight30-20261203-r1\verification\12843\end-to-end-r1\utc.json
+Checks: 64 passed / 64 total
