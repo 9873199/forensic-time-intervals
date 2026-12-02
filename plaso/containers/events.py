@@ -8,6 +8,8 @@ from acstore.containers import manager
 
 from dfdatetime import interface as dfdatetime_interface
 
+from plaso.containers import time_uncertainty as time_uncertainty_module
+
 
 def CalculateEventDataStreamHashAttributes(event_data_stream):
     """Calculates the event data stream portion of the event values hash.
@@ -366,6 +368,10 @@ class EventObject(interface.AttributeContainer):
       timestamp (int): timestamp, which contains the number of microseconds
           since January 1, 1970, 00:00:00 UTC.
       timestamp_desc (str): description of the meaning of the timestamp.
+      time_uncertainty (time_uncertainty.TimeUncertainty): preserved time
+          uncertainty representation, including the original source time
+          representation, time zone basis, precision and derivable UTC
+          interval(s). None for events that predate the uncertainty chain.
     """
 
     CONTAINER_TYPE = "event"
@@ -375,6 +381,7 @@ class EventObject(interface.AttributeContainer):
         "date_time": "dfdatetime.DateTimeValues",
         "timestamp": "int",
         "timestamp_desc": "str",
+        "time_uncertainty": "TimeUncertainty",
     }
 
     _SERIALIZABLE_PROTECTED_ATTRIBUTES = ["_event_data_identifier"]
@@ -387,12 +394,18 @@ class EventObject(interface.AttributeContainer):
         self.timestamp = None
         # TODO: rename timestamp_desc to timestamp_description
         self.timestamp_desc = None
+        self.time_uncertainty = None
 
     # This method is necessary for heap sort.
     def __lt__(self, other):
         """Compares if the event attribute container is less than the other.
 
-        Events are compared by timestamp.
+        Events without an uncertainty representation are compared by the
+        legacy timestamp and timestamp description, preserving existing
+        behavior. Events carrying a time uncertainty representation use the
+        interval-aware ordering: disjoint interval sets yield a proven order
+        while overlapping or unknown interval sets fall back to a stable
+        deterministic display key that must be reported as unproven.
 
         Args:
           other (EventObject): event attribute container to compare to.
@@ -400,6 +413,24 @@ class EventObject(interface.AttributeContainer):
         Returns:
           bool: True if the event attribute container is less than the other.
         """
+        if not isinstance(other, EventObject):
+            return NotImplemented
+
+        if self.time_uncertainty is None and other.time_uncertainty is None:
+            return (
+                self.timestamp < other.timestamp
+                or self.timestamp_desc < other.timestamp_desc
+            )
+
+        relation = time_uncertainty_module.CompareEventOrdering(self, other)
+        if relation == time_uncertainty_module.ORDER_RELATION_BEFORE:
+            return True
+        if relation == time_uncertainty_module.ORDER_RELATION_AFTER:
+            return False
+
+        return time_uncertainty_module.EventDisplaySortKey(self) < (
+            time_uncertainty_module.EventDisplaySortKey(other)
+        )
         return (
             self.timestamp < other.timestamp
             or self.timestamp_desc < other.timestamp_desc

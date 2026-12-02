@@ -11,6 +11,7 @@ from dfdatetime import time_elements as dfdatetime_time_elements
 import pyparsing
 
 from plaso.containers import events
+from plaso.containers import time_uncertainty as time_uncertainty_module
 from plaso.lib import dateless_helper
 from plaso.lib import errors
 from plaso.parsers import logger
@@ -1522,6 +1523,19 @@ class TraditionalSyslogTextPlugin(
             )
 
             date_time.is_local_time = True
+
+            # Preserve the original year-less ctime representation (e.g.
+            # "Mar  9 02:30:00") so the uncertainty chain can retain the exact
+            # source field value instead of only the normalized elements.
+            original_time = (
+                f"{month_string:s} {day_of_month:2d} "
+                f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+            )
+            time_uncertainty_module.SetTimeSourceProvenance(
+                date_time,
+                original_time=original_time,
+                source_format="text/syslog_traditional",
+            )
 
             return date_time
 

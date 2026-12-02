@@ -637,6 +637,58 @@ class FieldFormattingHelper:
 
             return "-"
 
+    def _FormatTimeUncertainty(
+        self, output_mediator, event, event_data, event_data_stream
+    ):
+        """Formats the preserved time uncertainty representation.
+
+        The compact summary is intended for delimiter separated output such as
+        the dynamic output module. The full structured representation is
+        available in JSON output and in the storage container.
+
+        Args:
+          output_mediator (OutputMediator): mediates interactions between output
+              modules and other components, such as storage and dfVFS.
+          event (EventObject): event.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          str: compact uncertainty summary, or None when the event has no
+              uncertainty representation.
+        """
+        uncertainty = getattr(event, "time_uncertainty", None)
+        if uncertainty is None:
+            return None
+
+        interval_strings = [
+            f"{interval.start_timestamp:d}-{interval.end_timestamp:d}"
+            for interval in uncertainty.GetIntervals()
+        ]
+        parts = [
+            f"status={uncertainty.status:s}",
+            f"basis={uncertainty.timezone_basis:s}",
+        ]
+        if uncertainty.timezone_reference:
+            parts.append(f"tz={uncertainty.timezone_reference:s}")
+        if uncertainty.precision:
+            parts.append(f"precision={uncertainty.precision:s}")
+        if interval_strings:
+            parts.append("intervals_us=" + "|".join(interval_strings))
+        if uncertainty.unknown_reason:
+            parts.append(f"unknown_reason={uncertainty.unknown_reason:s}")
+        if uncertainty.source_field:
+            parts.append(f"field={uncertainty.source_field:s}")
+        if uncertainty.evidence_identifier:
+            parts.append(f"evidence={uncertainty.evidence_identifier:s}")
+        if uncertainty.original_time:
+            original_time = (
+                str(uncertainty.original_time).replace("\n", " ").replace("\r", " ")
+            )
+            parts.append(f"original={original_time:s}")
+
+        return "; ".join(parts)
+
     def _FormatUsername(self, output_mediator, event, event_data, event_data_stream):
         """Formats an username field.
 

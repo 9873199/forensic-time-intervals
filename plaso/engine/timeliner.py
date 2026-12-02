@@ -11,7 +11,9 @@ from dfdatetime import interface as dfdatetime_interface
 from dfdatetime import semantic_time as dfdatetime_semantic_time
 
 from plaso.containers import events
+from plaso.containers import time_uncertainty as time_uncertainty_module
 from plaso.containers import warnings
+from plaso.engine import logger
 from plaso.engine import yaml_timeliner_file
 from plaso.lib import definitions
 
@@ -282,6 +284,7 @@ class EventDataTimeliner:
         event_data_stream,
         date_time,
         date_time_description,
+        source_field=None,
     ):
         """Retrieves an event.
 
@@ -292,11 +295,18 @@ class EventDataTimeliner:
           date_time (dfdatetime.DateTimeValues): date and time values.
           date_time_description (str): description of the meaning of the date and
               time values.
+          source_field (Optional[str]): name of the EventData attribute that
+              generated the date and time values.
 
         Returns:
           EventObject: event.
         """
         timestamp = None
+        time_uncertainty = None
+        source_provenance = time_uncertainty_module.GetTimeSourceProvenance(date_time)
+        source_original_time = (
+            source_provenance.original_time if source_provenance is not None else None
+        )
 
         if date_time.is_delta:
             base_date = self._GetBaseDate(storage_writer, event_data)
@@ -341,6 +351,17 @@ class EventDataTimeliner:
             timestamp = 0
 
         else:
+            # Preserve the uncertainty representation from the original date
+            # and time value, before the legacy single-timestamp local time
+            # adjustment below replaces the object with a resolved copy.
+            time_uncertainty = self._BuildTimeUncertainty(
+                date_time,
+                source_field,
+                event_data,
+                event_data_stream,
+                original_time=source_original_time,
+            )
+
             if date_time.is_local_time:
                 time_zone = None
                 if date_time.time_zone_hint:
@@ -400,11 +421,197 @@ class EventDataTimeliner:
         event.date_time = date_time
         event.timestamp = timestamp
         event.timestamp_desc = date_time_description
+        if time_uncertainty is None:
+            time_uncertainty = time_uncertainty_module.BuildUnknownTimeUncertainty(
+                source_field or "",
+                reason=time_uncertainty_module.UNKNOWN_REASON_INVALID_TIME,
+                source_event_data_identifier=(
+                    event_data.GetIdentifier().CopyToString()
+                    if event_data.GetIdentifier() is not None
+                    else None
+                ),
+                evidence_identifier=(
+                    event_data_stream.GetIdentifier().CopyToString()
+                    if event_data_stream is not None
+                    and event_data_stream.GetIdentifier() is not None
+                    else None
+                ),
+                evidence_location=self._GetEvidenceLocation(
+                    event_data_stream, event_data=event_data
+                ),
+            )
+        event.time_uncertainty = time_uncertainty
 
         event_data_identifier = event_data.GetIdentifier()
         event.SetEventDataIdentifier(event_data_identifier)
 
         return event
+
+    def _GetEvidenceLocation(self, event_data_stream, event_data=None):
+        """Retrieves a best effort evidence location from a data stream.
+
+        Args:
+          event_data_stream (EventDataStream): event data stream or None.
+          event_data (Optional[EventData]): event data, used as a fallback for
+              events without an associated data stream (for example the source
+              directory entry itself).
+
+        Returns:
+          Optional[str]: location string or None.
+        """
+        locations = []
+        if event_data_stream is not None and event_data_stream.path_spec:
+            path_spec = event_data_stream.path_spec
+            while path_spec is not None:
+                location = getattr(path_spec, "location", None)
+                if location:
+                    locations.append(location)
+                path_spec = getattr(path_spec, "parent", None)
+
+        if not locations and event_data is not None:
+            display_name = getattr(event_data, "display_name", None)
+            if display_name:
+                locations.append(display_name)
+            else:
+                filename = getattr(event_data, "filename", None)
+                if filename:
+                    locations.append(filename)
+
+        if not locations:
+            return None
+        return " -> ".join(reversed(locations))
+
+    def _ResolveTimeZoneBasis(self, date_time, event_data_stream):
+        """Resolves the explicit source time zone basis for uncertainty.
+
+        The precedence mirrors the legacy timestamp resolution but, unlike it,
+        never falls back to UTC or the host time zone for a zone-less local
+        time: such a value is reported as an unknown basis so the uncertainty
+        chain can mark it unconvertible instead of secretly completing it.
+
+        Args:
+          date_time (dfdatetime.DateTimeValues): date and time value.
+          event_data_stream (EventDataStream): event data stream.
+
+        Returns:
+          time_uncertainty_module.TimeZoneBasis: resolved time zone basis.
+        """
+        time_zone_offset = getattr(date_time, "time_zone_offset", None)
+        if time_zone_offset is not None:
+            offset_minutes = int(time_zone_offset)
+            sign = "+" if offset_minutes >= 0 else "-"
+            absolute_minutes = abs(offset_minutes)
+            reference = (
+                f"UTC{sign:s}{absolute_minutes // 60:02d}:"
+                f"{absolute_minutes % 60:02d}"
+            )
+            return time_uncertainty_module.TimeZoneBasis(
+                time_uncertainty_module.TIME_ZONE_BASIS_EXPLICIT_OFFSET,
+                reference,
+            )
+
+        time_zone_hint = getattr(date_time, "time_zone_hint", None)
+        if time_zone_hint:
+            time_zone = self._time_zones_per_hint.get(time_zone_hint)
+            if time_zone is None:
+                try:
+                    time_zone = pytz.timezone(time_zone_hint)
+                    self._time_zones_per_hint[time_zone_hint] = time_zone
+                except pytz.UnknownTimeZoneError:
+                    time_zone = None
+            if time_zone is not None:
+                return time_uncertainty_module.TimeZoneBasis(
+                    time_uncertainty_module.TIME_ZONE_BASIS_NAMED_ZONE,
+                    getattr(time_zone, "zone", time_zone_hint),
+                    time_zone,
+                )
+
+        if event_data_stream:
+            try:
+                time_zone = self._GetTimeZoneByPathSpec(event_data_stream.path_spec)
+            except pytz.UnknownTimeZoneError:
+                time_zone = None
+            if time_zone is not None:
+                return time_uncertainty_module.TimeZoneBasis(
+                    time_uncertainty_module.TIME_ZONE_BASIS_SYSTEM_CONFIGURATION,
+                    getattr(time_zone, "zone", str(time_zone)),
+                    time_zone,
+                )
+
+        if self._preferred_time_zone is not None:
+            return time_uncertainty_module.TimeZoneBasis(
+                time_uncertainty_module.TIME_ZONE_BASIS_RUN_CONFIGURATION,
+                getattr(
+                    self._preferred_time_zone,
+                    "zone",
+                    str(self._preferred_time_zone),
+                ),
+                self._preferred_time_zone,
+            )
+
+        if getattr(date_time, "is_local_time", False):
+            return time_uncertainty_module.TimeZoneBasis(
+                time_uncertainty_module.TIME_ZONE_BASIS_UNKNOWN
+            )
+
+        return time_uncertainty_module.TimeZoneBasis(
+            time_uncertainty_module.TIME_ZONE_BASIS_ABSOLUTE_UTC, "UTC"
+        )
+
+    def _BuildTimeUncertainty(
+        self,
+        date_time,
+        source_field,
+        event_data,
+        event_data_stream,
+        original_time=None,
+    ):
+        """Builds the uncertainty representation for an event time value.
+
+        Args:
+          date_time (dfdatetime.DateTimeValues): original date and time value.
+          source_field (Optional[str]): EventData attribute name.
+          event_data (EventData): event data.
+          event_data_stream (EventDataStream): event data stream.
+          original_time (Optional[str]): original source representation captured
+              before delta to absolute date resolution.
+
+        Returns:
+          TimeUncertainty: uncertainty container or None on failure.
+        """
+        try:
+            source_event_data_identifier = event_data.GetIdentifier()
+            evidence_identifier = (
+                event_data_stream.GetIdentifier()
+                if event_data_stream is not None
+                else None
+            )
+            return time_uncertainty_module.BuildTimeUncertainty(
+                date_time,
+                source_field or "",
+                self._ResolveTimeZoneBasis(date_time, event_data_stream),
+                source_event_data_identifier=(
+                    source_event_data_identifier.CopyToString()
+                    if source_event_data_identifier is not None
+                    else None
+                ),
+                evidence_identifier=(
+                    evidence_identifier.CopyToString()
+                    if evidence_identifier is not None
+                    else None
+                ),
+                evidence_location=self._GetEvidenceLocation(
+                    event_data_stream, event_data=event_data
+                ),
+                original_time=original_time,
+            )
+        except Exception as exception:  # pylint: disable=broad-except
+            # Uncertainty preservation must never break event production.
+            logger.warning(
+                f"Unable to build time uncertainty for field "
+                f"{source_field!s} with error: {exception!s}"
+            )
+            return None
 
     def _GetTimeZoneByPathSpec(self, path_spec):
         """Retrieves a time zone for a specific path specification.
@@ -534,6 +741,7 @@ class EventDataTimeliner:
                     event_data_stream,
                     attribute_value,
                     time_description,
+                    source_field=attribute_name,
                 )
                 try:
                     self._AddEvent(

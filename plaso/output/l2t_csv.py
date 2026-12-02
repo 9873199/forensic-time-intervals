@@ -85,6 +85,7 @@ class L2TCSVFieldFormattingHelper(formatting_helper.FieldFormattingHelper):
         "sourcetype": "_FormatSource",
         "time": "_FormatTime",
         "timezone": "_FormatTimeZone",
+        "time_uncertainty": "_FormatTimeUncertainty",
         "type": "_FormatType",
         "user": "_FormatUsername",
         "values": "_FormatValues",

@@ -9,6 +9,7 @@ from acstore import sqlite_store
 from acstore.containers import interface as containers_interface
 
 from plaso.containers import events
+from plaso.containers import time_uncertainty as time_uncertainty_module
 from plaso.lib import definitions
 from plaso.serializer import json_serializer
 
@@ -424,32 +425,54 @@ class SQLiteStorageFile(sqlite_store.SQLiteAttributeContainerStore):
 
         Args:
           time_range (Optional[TimeRange]): time range used to filter events that fall
-              in a specific period.
+              in a specific period. Events with a time uncertainty
+              representation are matched using interval intersection
+              semantics; legacy events are matched by their single timestamp.
 
         Returns:
           generator(EventObject): event generator.
         """
         schema = self._GetAttributeContainerSchema(self._CONTAINER_TYPE_EVENT)
-        column_names = sorted(schema.keys())
+        schema_column_names = sorted(schema.keys())
+        # Tables created by older Plaso versions do not have columns added
+        # to the event schema later (such as time_uncertainty). Only select
+        # columns that actually exist so legacy storage files remain readable.
+        column_names = self._GetExistingTableColumnNames(
+            self._CONTAINER_TYPE_EVENT, schema_column_names
+        )
 
-        filter_expression = None
-        if time_range:
-            filter_expression = []
-
-            if time_range.start_timestamp:
-                filter_expression.append(f"timestamp >= {time_range.start_timestamp:d}")
-
-            if time_range.end_timestamp:
-                filter_expression.append(f"timestamp <= {time_range.end_timestamp:d}")
-
-            filter_expression = " AND ".join(filter_expression)
-
-        return self._GetAttributeContainersWithFilter(
+        events = self._GetAttributeContainersWithFilter(
             self._CONTAINER_TYPE_EVENT,
             column_names=column_names,
-            filter_expression=filter_expression,
+            filter_expression=None,
             order_by="timestamp",
         )
+        for event in events:
+            if time_uncertainty_module.EventMatchesTimeRange(event, time_range):
+                yield event
+
+    def _GetExistingTableColumnNames(self, container_type, schema_column_names):
+        """Filters schema column names to those present in the database table.
+
+        Args:
+          container_type (str): attribute container type / table name.
+          schema_column_names (list[str]): column names defined by the current
+              container schema.
+
+        Returns:
+          list[str]: schema column names that exist in the table.
+        """
+        try:
+            self._cursor.execute(f"PRAGMA table_info({container_type:s})")
+            table_column_names = {row[1] for row in self._cursor.fetchall()}
+        except sqlite3.DatabaseError:
+            return list(schema_column_names)
+
+        return [
+            column_name
+            for column_name in schema_column_names
+            if column_name in table_column_names
+        ]
 
     def PrefetchAttributeContainers(self, container_type, indexes):
         """Reads specific attribute containers into the read cache.

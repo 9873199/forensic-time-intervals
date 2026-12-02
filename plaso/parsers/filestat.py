@@ -5,6 +5,7 @@ import pytsk3
 from dfvfs.lib import definitions as dfvfs_definitions
 
 from plaso.containers import events
+from plaso.containers import time_uncertainty as time_uncertainty_module
 from plaso.parsers import interface
 from plaso.parsers import manager
 
@@ -177,6 +178,33 @@ class FileStatParser(interface.FileEntryParser):
                 event_data.mode = stat_attribute.mode & 0x0FFF
             event_data.number_of_links = stat_attribute.number_of_links
             event_data.owner_identifier = stat_attribute.owner_identifier
+
+        for time_attribute_name in (
+            "access_time",
+            "added_time",
+            "backup_time",
+            "change_time",
+            "creation_time",
+            "deletion_time",
+            "modification_time",
+        ):
+            date_time = getattr(event_data, time_attribute_name, None)
+            if date_time is None:
+                continue
+
+            original_time = None
+            copy_to_iso = getattr(date_time, "CopyToDateTimeStringISO8601", None)
+            if callable(copy_to_iso):
+                try:
+                    original_time = copy_to_iso()
+                except (OverflowError, TypeError, ValueError):
+                    original_time = None
+
+            time_uncertainty_module.SetTimeSourceProvenance(
+                date_time,
+                original_time=original_time,
+                source_format="filestat",
+            )
 
         parser_mediator.ProduceEventData(event_data)
 

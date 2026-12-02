@@ -3,6 +3,7 @@
 from acstore import fake_store as acstore_fake_store
 
 from plaso.containers import events
+from plaso.containers import time_uncertainty as time_uncertainty_module
 from plaso.storage.fake import event_heap
 
 
@@ -41,10 +42,7 @@ class FakeStore(acstore_fake_store.FakeAttributeContainerStore):
         sorted_events = event_heap.EventHeap()
 
         for event_index, event in enumerate(generator):
-            if time_range and (
-                event.timestamp < time_range.start_timestamp
-                or event.timestamp > time_range.end_timestamp
-            ):
+            if not time_uncertainty_module.EventMatchesTimeRange(event, time_range):
                 continue
 
             # The event index is used to ensure to sort events with the same date and

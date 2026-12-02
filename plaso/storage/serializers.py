@@ -151,3 +151,64 @@ class JSONValueListAttributeSerializer(acstore_interface.AttributeSerializer):
           list[int|str]: serialized value.
         """
         return value
+
+
+class JSONTimeUncertaintyAttributeSerializer(acstore_interface.AttributeSerializer):
+    """JSON time uncertainty attribute serializer."""
+
+    def DeserializeValue(self, value):
+        """Deserializes a value.
+
+        Args:
+          value (dict[str, object]): serialized value.
+
+        Returns:
+          plaso.containers.time_uncertainty.TimeUncertainty: runtime value.
+        """
+        from plaso.containers import time_uncertainty as time_uncertainty_module
+
+        return time_uncertainty_module.TimeUncertainty.FromDict(value)
+
+    def SerializeValue(self, value):
+        """Serializes a value.
+
+        Args:
+          value (plaso.containers.time_uncertainty.TimeUncertainty): runtime
+              value.
+
+        Returns:
+          dict[str, object]: serialized value.
+        """
+        return value.ToDict()
+
+
+class JSONTimeIntervalListAttributeSerializer(acstore_interface.AttributeSerializer):
+    """JSON list of time intervals attribute serializer."""
+
+    def DeserializeValue(self, value):
+        """Deserializes a value.
+
+        Args:
+          value (list[dict[str, object]]): serialized value.
+
+        Returns:
+          list[plaso.containers.time_uncertainty.TimeInterval]: runtime value.
+        """
+        from plaso.containers import time_uncertainty as time_uncertainty_module
+
+        return [
+            time_uncertainty_module.TimeInterval.FromDict(interval_dict)
+            for interval_dict in value
+        ]
+
+    def SerializeValue(self, value):
+        """Serializes a value.
+
+        Args:
+          value (list[plaso.containers.time_uncertainty.TimeInterval]): runtime
+              value.
+
+        Returns:
+          list[dict[str, object]]: serialized value.
+        """
+        return [interval.ToDict() for interval in value]

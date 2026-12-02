@@ -196,7 +196,7 @@ class SharedJSONOutputModule(text_file.TextFileOutputModule):
                 ):
                     continue
 
-                if attribute_name == "date_time":
+                if attribute_name in ("date_time", "time_uncertainty"):
                     attribute_value = self._JSON_SERIALIZER.WriteSerializedDict(
                         attribute_value
                     )

@@ -35,6 +35,7 @@ class DynamicFieldFormattingHelper(formatting_helper.FieldFormattingHelper):
         "tag": "_FormatTag",
         "time": "_FormatTime",
         "timestamp_desc": "_FormatTimestampDescription",
+        "time_uncertainty": "_FormatTimeUncertainty",
         "timezone": "_FormatTimeZone",
         "type": "_FormatTimestampDescription",
         "user": "_FormatUsername",
